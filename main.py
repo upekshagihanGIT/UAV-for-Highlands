@@ -31,14 +31,8 @@ def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of
                 departing_coordinates[0] - arriving_coordinates[0])
     intersect = (departing_coordinates[1] - gradient * departing_coordinates[0])
     # create points (threshold) between departing and arriving coordinates that are on the straight line
-    points_x = np.linspace(departing_coordinates[0], arriving_coordinates[0], number_of_points + 2).tolist()
-    # points_x = np.arange(departing_coordinates[0], arriving_coordinates[0], threshold, dtype=int).tolist()
+    points_x = np.linspace(departing_coordinates[0], arriving_coordinates[0], number_of_points).tolist()
     points_y = list(map(lambda x: (gradient * x) + intersect, points_x))
-
-    points_x.insert(0, departing_coordinates[0])
-    points_x.append(arriving_coordinates[0])
-    points_y.insert(0, departing_coordinates[1])
-    points_y.append(arriving_coordinates[1])
 
     return list(zip(points_x, points_y))
 
@@ -49,7 +43,8 @@ def get_elevation(latitude, longitude):
     return response.json()["elevation"][0]
 
 
-def get_weather(latitude, longitude, elevation):
+def get_weather(coordinates):
+    latitude, longitude = coordinates
     # Setup the Open-Meteo API client with cache and retry on error
     cache_session = requests_cache.CachedSession('.cache', expire_after=3600)
     retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
@@ -61,7 +56,7 @@ def get_weather(latitude, longitude, elevation):
     params = {
         "latitude": latitude,
         "longitude": longitude,
-        "elevation": elevation,
+        "elevation": ELEVATION,
         "current": ["temperature_2m", "relative_humidity_2m", "dew_point_2m", "apparent_temperature",
                     "precipitation_probability", "precipitation", "rain", "showers", "snowfall", "snow_depth",
                     "weather_code", "pressure_msl", "surface_pressure", "cloud_cover", "cloud_cover_low",
@@ -289,7 +284,7 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
         return lat, long
 
     if not relative_humidity_check(relative_humidity_2m):
-        print("NOT POSSIBLE PRECIPITATION")
+        print("NOT POSSIBLE HUMIDITY")
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
@@ -388,7 +383,7 @@ def tsp(locations):
 
     # Print solution on console.
     if solution:
-        print_solution(manager, routing, solution, locations)
+        # print_solution(manager, routing, solution, locations)
         return get_routes(solution, routing, manager, locations)[0]
     else:
         return None
@@ -396,10 +391,28 @@ def tsp(locations):
 
 locations_before_optimization = LOCATIONS.copy()
 locations_after_optimization = tsp(locations_before_optimization)
+locations_after_check = []
 
-# for idx in range(len(locations_after_optimization) - 1):
-#     new_coordinates = calculate_coordinates(
-#         locations_after_optimization[idx],
-#         locations_after_optimization[idx + 1],
-#     )
-#     for idx2 in range(len(new_coordinates) - 1):
+print('-'*50)
+print(locations_before_optimization)
+print('-'*50)
+print(locations_after_optimization)
+print('-'*50)
+
+for idx in range(len(locations_after_optimization) - 1):
+    print(f"From: {locations_after_optimization[idx]}, To: {locations_after_optimization[idx + 1]}")
+    new_coordinates = calculate_coordinates(
+        locations_after_optimization[idx],
+        locations_after_optimization[idx + 1],
+    )
+    for idx2 in range(len(new_coordinates)):
+        # ignore first and last
+        if idx2 == 0 or idx2 == len(new_coordinates) - 1:
+            continue
+        print(f"Checking New Coordinate : {new_coordinates[idx2]}")
+        weather = get_weather(new_coordinates[idx2])
+        new_coordinates[idx2] = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
+
+    locations_after_check.extend(new_coordinates)
+
+print(locations_after_check)
