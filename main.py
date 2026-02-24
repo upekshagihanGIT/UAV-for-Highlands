@@ -25,7 +25,7 @@ LOCATIONS = [
 ]
 
 
-def calculate_coodinates(departing_coordinates, arriving_coordinates, number_of_points=10):
+def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of_points=10):
     # calculate gradient of the straight line between the two points
     gradient = (departing_coordinates[1] - arriving_coordinates[1]) / (
                 departing_coordinates[0] - arriving_coordinates[0])
@@ -280,23 +280,31 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
 
     if not temperature_check(temperature_80m):
         print("NOT POSSIBLE TEMPERATURE")
-        return False
+        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
+        return lat, long
 
     if not precipitation_check(precipitation):
-        print("NOT POSSIBLE PERCIPITATION")
-        return False
+        print("NOT POSSIBLE PRECIPITATION")
+        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
+        return lat, long
 
     if not relative_humidity_check(relative_humidity_2m):
-        print("NOT POSSIBLE PERCIPITATION")
-        return False
+        print("NOT POSSIBLE PRECIPITATION")
+        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
+        return lat, long
 
     if not elevation_check(ELEVATION, to_coordinate, 20):
         print("NOT POSSIBLE ELEVATION")
-        return False
+        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
+        return lat, long
 
     if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m, direction_threshold=60):
         print("NOT POSSIBLE ELEVATION")
-        return False
+        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
+        return lat, long
+
+    print("NO WEATHER/ELEVATION ISSUE")
+    return to_coordinate
 
 
 def compute_distance_matrix(locations):
@@ -317,7 +325,7 @@ def compute_distance_matrix(locations):
 
 def get_routes(solution, routing, manager, locations):
     """Get vehicle routes from a solution and store them in an array."""
-    # Get vehicle routes and store them in a two dimensional array whose
+    # Get vehicle routes and store them in a two-dimensional array whose
     # i,j entry is the jth location visited by vehicle i along its route.
     routes = []
     for route_nbr in range(routing.vehicles()):
@@ -389,8 +397,9 @@ def tsp(locations):
 locations_before_optimization = LOCATIONS.copy()
 locations_after_optimization = tsp(locations_before_optimization)
 
-for idx in len(locations_after_optimization) - 1:
-    new_coordinates = calculate_coodinates(
-        locations_after_optimization[idx],
-        locations_after_optimization[idx + 1],
-    )
+# for idx in range(len(locations_after_optimization) - 1):
+#     new_coordinates = calculate_coordinates(
+#         locations_after_optimization[idx],
+#         locations_after_optimization[idx + 1],
+#     )
+#     for idx2 in range(len(new_coordinates) - 1):
