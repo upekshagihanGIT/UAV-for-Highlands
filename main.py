@@ -218,7 +218,7 @@ def elevation_check(optimal_elevation, to_coordinate, elevation_threshold=10):
 
 
 def relative_humidity_check(relative_humidity):
-    if relative_humidity <= 70:
+    if 30 <= relative_humidity <= 70:
         return True
     else:
         return False
@@ -300,7 +300,6 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
 
     print("NO WEATHER/ELEVATION ISSUE")
     return to_coordinate
-
 
 def compute_distance_matrix(locations):
     """Creates callback to return distance between points."""
@@ -411,7 +410,8 @@ for idx in range(len(locations_after_optimization) - 1):
             continue
         print(f"Checking New Coordinate : {new_coordinates[idx2]}")
         weather = get_weather(new_coordinates[idx2])
-        new_coordinates[idx2] = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
+        while new_coordinates[idx2] != evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2]):
+            new_coordinates[idx2] = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
 
     locations_after_check.extend(new_coordinates)
 
