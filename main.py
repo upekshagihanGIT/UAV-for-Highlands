@@ -16,14 +16,18 @@ INFINITE_DISTANCE = sys.maxsize
 
 ELEVATION = 1690 + 50
 UAV_SPEED = 15
+# LOCATIONS = [
+#     (6.827165940029939, 80.6737829437264),
+#     (6.830345682428665, 80.66613403800328),
+#     (6.83121392503047, 80.6784070250955),
+#     (6.83419393032808, 80.66288562664948),
+#     (6.8297949134706935, 80.65991174493278)
+# ]
 LOCATIONS = [
     (6.827165940029939, 80.6737829437264),
     (6.830345682428665, 80.66613403800328),
-    (6.83121392503047, 80.6784070250955),
-    (6.83419393032808, 80.66288562664948),
-    (6.8297949134706935, 80.65991174493278)
+    (6.83121392503047, 80.6784070250955)
 ]
-
 
 def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of_points=10):
     # calculate gradient of the straight line between the two points
@@ -36,12 +40,10 @@ def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of
 
     return list(zip(points_x, points_y))
 
-
 def get_elevation(latitude, longitude):
     response = None
     response = requests.get(f"https://api.open-meteo.com/v1/elevation?latitude={latitude}&longitude={longitude}")
     return response.json()["elevation"][0]
-
 
 def get_weather(coordinates):
     latitude, longitude = coordinates
@@ -189,11 +191,11 @@ def adjust_course(from_coordinate, to_coordinate, wind_direction):
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
     optimal_direction = get_optimal_direction(bearing_direction, wind_direction)
-    optimal_distance = routing_distance * math.cos(optimal_direction)
+    optimal_distance = abs(routing_distance * math.cos(optimal_direction))
 
     lat, long = reverse_harvesine(from_coordinate[0], from_coordinate[1], optimal_distance, optimal_direction)
 
-    return (lat, long)
+    return lat, long
 
 
 def wind_direction_check(from_coordinate, to_coordinate, wind_direction, direction_threshold=60):
@@ -237,6 +239,9 @@ def temperature_check(temperature):
     else:
         return False
 
+def handle_elevation(distance, elevation):
+    pass
+    # return new_distance
 
 def evaluate_weather(weather, from_coordinate, to_coordinate):
     temperature_2m = weather.Variables(0).Value()
@@ -399,7 +404,7 @@ print(locations_after_optimization)
 print('-'*50)
 
 for idx in range(len(locations_after_optimization) - 1):
-    print(f"From: {locations_after_optimization[idx]}, To: {locations_after_optimization[idx + 1]}")
+    print(f"Checking between {locations_after_optimization[idx]} and {locations_after_optimization[idx + 1]}")
     new_coordinates = calculate_coordinates(
         locations_after_optimization[idx],
         locations_after_optimization[idx + 1],
@@ -408,10 +413,13 @@ for idx in range(len(locations_after_optimization) - 1):
         # ignore first and last
         if idx2 == 0 or idx2 == len(new_coordinates) - 1:
             continue
-        print(f"Checking New Coordinate : {new_coordinates[idx2]}")
+        print(f"Moving from {new_coordinates[idx2-1]} to {new_coordinates[idx2]}")
         weather = get_weather(new_coordinates[idx2])
         while new_coordinates[idx2] != evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2]):
+            print("Generating new coordinates")
             new_coordinates[idx2] = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
+            print(f"Checking weather of new coordinate : {new_coordinates[idx2]}")
+            weather = get_weather(new_coordinates[idx2])
 
     locations_after_check.extend(new_coordinates)
 
