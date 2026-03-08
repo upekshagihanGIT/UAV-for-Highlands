@@ -1,5 +1,7 @@
 import sys
 
+import folium
+
 from ortools.constraint_solver import routing_enums_pb2
 from ortools.constraint_solver import pywrapcp
 
@@ -12,24 +14,25 @@ from retry_requests import retry
 
 import requests
 
+import secrets
+
 INFINITE_DISTANCE = sys.maxsize
 
 ELEVATION = 1690 + 50
 UAV_SPEED = 15
-# LOCATIONS = [
-#     (6.827165940029939, 80.6737829437264),
-#     (6.830345682428665, 80.66613403800328),
-#     (6.83121392503047, 80.6784070250955),
-#     (6.83419393032808, 80.66288562664948),
-#     (6.8297949134706935, 80.65991174493278)
-# ]
 LOCATIONS = [
     (6.827165940029939, 80.6737829437264),
     (6.830345682428665, 80.66613403800328),
-    (6.83121392503047, 80.6784070250955)
+    (6.83121392503047, 80.6784070250955),
+    (6.83419393032808, 80.66288562664948),
+    (6.8297949134706935, 80.65991174493278)
 ]
+NUMBER_OF_POINTS = 3
+THRESHOLD = 5
+ROUTING_DISTANCE = None
+REALTIME_ROUTING = False # realtime routing false means simulation
 
-def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of_points=10):
+def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of_points=NUMBER_OF_POINTS+2):
     # calculate gradient of the straight line between the two points
     gradient = (departing_coordinates[1] - arriving_coordinates[1]) / (
                 departing_coordinates[0] - arriving_coordinates[0])
@@ -184,50 +187,63 @@ def haversine_m(lat1, lon1, lat2, lon2):
 
 
 def adjust_course(from_coordinate, to_coordinate, wind_direction):
-    routing_distance = haversine_m(
-        from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
-    )
     bearing_direction = bearing_from_coords(
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
     optimal_direction = get_optimal_direction(bearing_direction, wind_direction)
-    optimal_distance = abs(routing_distance * math.cos(optimal_direction))
-
-    lat, long = reverse_harvesine(from_coordinate[0], from_coordinate[1], optimal_distance, optimal_direction)
-
+    if optimal_direction >= THRESHOLD:
+        optimal_direction_min = optimal_direction-THRESHOLD
+        optimal_direction_max = optimal_direction+THRESHOLD
+    else:
+        optimal_direction_min = optimal_direction
+        optimal_direction_max = optimal_direction+THRESHOLD
+    #generate a random distance between 1m and routing distance meters
+    rng = np.random.default_rng()
+    random_distance = rng.integers(low=1, high=ROUTING_DISTANCE, size=1)[0]
+    random_direction = rng.uniform(low=optimal_direction_min, high=optimal_direction_max, size=1)[0]
+    print(f"Checking random distance: {random_distance}")
+    print(f"Checking random direction: {random_direction}")
+    lat, long = reverse_harvesine(from_coordinate[0], from_coordinate[1], random_distance, random_direction)
     return lat, long
 
-
-def wind_direction_check(from_coordinate, to_coordinate, wind_direction, direction_threshold=60):
+def wind_direction_check(from_coordinate, to_coordinate, wind_direction):
     bearing_direction = bearing_from_coords(
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
-    wind_direction_min = wind_direction - direction_threshold
-    wind_direction_max = wind_direction + direction_threshold
+    if wind_direction >= THRESHOLD:
+        wind_direction_min = wind_direction - THRESHOLD
+        wind_direction_max = wind_direction + THRESHOLD
+    else:
+        wind_direction_min = wind_direction
+        wind_direction_max = wind_direction + THRESHOLD
 
     if wind_direction_min <= bearing_direction <= wind_direction_max:
         return True
     else:
+        print(f"NOT POSSIBLE WIND DIRECTION: {wind_direction}")
         return False
 
 
-def elevation_check(optimal_elevation, to_coordinate, elevation_threshold=10):
+def elevation_check(optimal_elevation, to_coordinate):
     next_elevation = get_elevation(to_coordinate[0], to_coordinate[1])
-    if optimal_elevation > next_elevation > (optimal_elevation - elevation_threshold):
+    if next_elevation < optimal_elevation:
         return True
     else:
+        print(f"NOT POSSIBLE ELEVATION: {next_elevation}")
         return False
 
 
 def relative_humidity_check(relative_humidity):
-    if 30 <= relative_humidity <= 70:
+    if relative_humidity <= 90:
         return True
     else:
+        print(f"NOT POSSIBLE HUMIDITY: {relative_humidity}")
         return False
 
 
 def precipitation_check(precipitation):
     if precipitation > 0:
+        print(f"NOT POSSIBLE PRECIPITATION: {precipitation}")
         return False
     else:
         return True
@@ -237,11 +253,8 @@ def temperature_check(temperature):
     if 10 < temperature < 25:
         return True
     else:
+        print(f"NOT POSSIBLE TEMPERATURE: {temperature}")
         return False
-
-def handle_elevation(distance, elevation):
-    pass
-    # return new_distance
 
 def evaluate_weather(weather, from_coordinate, to_coordinate):
     temperature_2m = weather.Variables(0).Value()
@@ -279,27 +292,22 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
     temperature_180m = weather.Variables(32).Value()
 
     if not temperature_check(temperature_80m):
-        print("NOT POSSIBLE TEMPERATURE")
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
     if not precipitation_check(precipitation):
-        print("NOT POSSIBLE PRECIPITATION")
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
     if not relative_humidity_check(relative_humidity_2m):
-        print("NOT POSSIBLE HUMIDITY")
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
-    if not elevation_check(ELEVATION, to_coordinate, 20):
-        print("NOT POSSIBLE ELEVATION")
+    if not elevation_check(ELEVATION, to_coordinate):
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
-    if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m, direction_threshold=60):
-        print("NOT POSSIBLE ELEVATION")
+    if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m):
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
@@ -392,35 +400,76 @@ def tsp(locations):
     else:
         return None
 
+def initiate_map(coordinates):
+    lat_sum = 0
+    lon_sum = 0
+    for coords in coordinates:
+        lat_sum += coords[0]
+        lon_sum += coords[1]
 
-locations_before_optimization = LOCATIONS.copy()
-locations_after_optimization = tsp(locations_before_optimization)
-locations_after_check = []
+    avg_lat = lat_sum / len(coordinates)
+    avg_lon = lon_sum / len(coordinates)
 
-print('-'*50)
-print(locations_before_optimization)
-print('-'*50)
-print(locations_after_optimization)
-print('-'*50)
+    m = folium.Map(location=[avg_lat, avg_lon], zoom_start=16)
 
-for idx in range(len(locations_after_optimization) - 1):
-    print(f"Checking between {locations_after_optimization[idx]} and {locations_after_optimization[idx + 1]}")
+    return m
+
+def print_routing_map(m, coordinate, color, text):
+    folium.Marker(
+        location=[coordinate[0], coordinate[1]],
+        popup=text,
+        icon=folium.Icon(color=color, icon='info-sign')
+    ).add_to(m)
+
+    m.save("map.html")
+
+locations_original = LOCATIONS.copy()
+locations_after_tsp = tsp(locations_original)
+
+m = initiate_map(locations_after_tsp)
+
+for idx, coordinate in enumerate(locations_after_tsp):
+    print_routing_map(m, coordinate, "red", str(idx))
+
+route = []
+
+for idx in range(len(locations_after_tsp) - 1):
+    print(f"Checking between {locations_after_tsp[idx]} and {locations_after_tsp[idx + 1]}")
     new_coordinates = calculate_coordinates(
-        locations_after_optimization[idx],
-        locations_after_optimization[idx + 1],
+        locations_after_tsp[idx],
+        locations_after_tsp[idx + 1],
     )
     for idx2 in range(len(new_coordinates)):
-        # ignore first and last
+        # ignore first and last (must visits)
         if idx2 == 0 or idx2 == len(new_coordinates) - 1:
             continue
-        print(f"Moving from {new_coordinates[idx2-1]} to {new_coordinates[idx2]}")
+        print(f"Checking Intermediates,  from {new_coordinates[idx2-1]} to {new_coordinates[idx2]}")
+        ROUTING_DISTANCE = haversine_m(
+            new_coordinates[idx2-1][0], new_coordinates[idx2-1][1], new_coordinates[idx2][0], new_coordinates[idx2][1]
+        )
         weather = get_weather(new_coordinates[idx2])
-        while new_coordinates[idx2] != evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2]):
-            print("Generating new coordinates")
-            new_coordinates[idx2] = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
-            print(f"Checking weather of new coordinate : {new_coordinates[idx2]}")
+        lat, long = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
+        tries = 1
+        while not ((lat, long) == new_coordinates[idx2]):
+            if tries == 10:
+                print("Tried 10 times...Increasing threshold, Reducing Distance")
+                THRESHOLD += 10
+                ROUTING_DISTANCE -= 10
+                if not REALTIME_ROUTING:
+                    print("NOT REALTIME ROUTING")
+                    print("Increasing routing elevation...")
+                    ELEVATION += 50
+                tries = 0
+            print(f"Checking new: {(lat, long)}")
+            new_coordinates[idx2] = (lat, long)
             weather = get_weather(new_coordinates[idx2])
+            lat, long = evaluate_weather(weather, new_coordinates[idx2 - 1], new_coordinates[idx2])
+            tries += 1
+        if new_coordinates[idx2] not in route:
+            route.append(new_coordinates[idx2])
+            print_routing_map(m, new_coordinates[idx2], "red", f"Intermediate: {idx2}")
 
-    locations_after_check.extend(new_coordinates)
-
-print(locations_after_check)
+# print(locations_after_check)
+# locations_after_check = list(set(locations_after_check))
+# print(locations_after_check)
+# print_routing_map(locations_after_check)
