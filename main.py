@@ -429,9 +429,10 @@ locations_after_tsp = tsp(locations_original)
 m = initiate_map(locations_after_tsp)
 
 for idx, coordinate in enumerate(locations_after_tsp):
-    print_routing_map(m, coordinate, "red", str(idx))
+    print_routing_map(m, coordinate, "blue", f"Main Stops: {idx+1}")
 
 route = []
+stops = 0
 
 for idx in range(len(locations_after_tsp) - 1):
     print(f"Checking between {locations_after_tsp[idx]} and {locations_after_tsp[idx + 1]}")
@@ -466,8 +467,9 @@ for idx in range(len(locations_after_tsp) - 1):
             lat, long = evaluate_weather(weather, new_coordinates[idx2 - 1], new_coordinates[idx2])
             tries += 1
         if new_coordinates[idx2] not in route:
+            stops += 1
             route.append(new_coordinates[idx2])
-            print_routing_map(m, new_coordinates[idx2], "red", f"Intermediate: {idx2}")
+            print_routing_map(m, new_coordinates[idx2], "red", f"Intermediate: {stops}")
 
 # print(locations_after_check)
 # locations_after_check = list(set(locations_after_check))

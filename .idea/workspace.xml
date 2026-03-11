@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="654f4119-13b2-4532-a460-2f74d85430ef" name="Changes" comment="Changes 03/05/2026">
+    <list default="true" id="654f4119-13b2-4532-a460-2f74d85430ef" name="Changes" comment="Changes 03/07/2026">
       <change beforePath="$PROJECT_DIR$/.cache.sqlite" beforeDir="false" afterPath="$PROJECT_DIR$/.cache.sqlite" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
@@ -50,7 +50,7 @@
   &quot;keyToString&quot;: {
     &quot;ASKED_SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
     &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python.main.executor&quot;: &quot;Debug&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
     &quot;Python.test.executor&quot;: &quot;Run&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
@@ -102,7 +102,14 @@
       <workItem from="1772953737439" duration="4000" />
       <workItem from="1772953930878" duration="1767000" />
       <workItem from="1772964212315" duration="3839000" />
-      <workItem from="1772976635024" duration="2276000" />
+      <workItem from="1772976635024" duration="5782000" />
+      <workItem from="1773064338769" duration="621000" />
+      <workItem from="1773079162082" duration="297000" />
+      <workItem from="1773143400855" duration="3852000" />
+      <workItem from="1773189412745" duration="1393000" />
+      <workItem from="1773221742980" duration="1876000" />
+      <workItem from="1773234515393" duration="1187000" />
+      <workItem from="1773245057174" duration="2566000" />
     </task>
     <task id="LOCAL-00001" summary="Initial Commit">
       <option name="closed" value="true" />
@@ -152,7 +159,15 @@
       <option name="project" value="LOCAL" />
       <updated>1772697493302</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="Changes 03/07/2026">
+      <option name="closed" value="true" />
+      <created>1772979008274</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1772979008274</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -175,10 +190,11 @@
     <MESSAGE value="Routing check with weather check" />
     <MESSAGE value="Check until no new coordinates doesn't change" />
     <MESSAGE value="Changes 03/05/2026" />
-    <option name="LAST_COMMIT_MESSAGE" value="Changes 03/05/2026" />
+    <MESSAGE value="Changes 03/07/2026" />
+    <option name="LAST_COMMIT_MESSAGE" value="Changes 03/07/2026" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/UAV_for_Highlands$test.coverage" NAME="test Coverage Results" MODIFIED="1772930214424" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
-    <SUITE FILE_PATH="coverage/UAV_for_Highlands$main.coverage" NAME="main Coverage Results" MODIFIED="1772977361472" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
+    <SUITE FILE_PATH="coverage/UAV_for_Highlands$main.coverage" NAME="main Coverage Results" MODIFIED="1773145768435" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
   </component>
 </project>
