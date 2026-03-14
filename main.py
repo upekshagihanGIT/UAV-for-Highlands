@@ -1,7 +1,7 @@
 import sys
-from ctypes.wintypes import HANDLE
 
 import folium
+from folium.plugins import MarkerCluster
 
 from ortools.constraint_solver import routing_enums_pb2
 from ortools.constraint_solver import pywrapcp
@@ -27,9 +27,11 @@ LOCATIONS = [
     (6.8297949134706935, 80.65991174493278)
 ]
 NUMBER_OF_POINTS_CONSTANT = 2
-THRESHOLD = 5
+ROUTING_DIRECTION_THRESHOLD = 1
+WIND_DIRECTION_THRESHOLD = 5
 ROUTING_DISTANCE = None
 REALTIME_ROUTING = False # realtime routing false means simulation
+HANDLE_ELEVATION = False
 
 def calculate_number_of_points(departing_coordinates, arriving_coordinate):
     distance = haversine_m(departing_coordinates[0], departing_coordinates[1], arriving_coordinate[0], arriving_coordinate[1])
@@ -196,12 +198,12 @@ def adjust_course(from_coordinate, to_coordinate, wind_direction):
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
     optimal_direction = get_optimal_direction(bearing_direction, wind_direction)
-    if optimal_direction >= THRESHOLD:
-        optimal_direction_min = optimal_direction-THRESHOLD
-        optimal_direction_max = optimal_direction+THRESHOLD
+    if optimal_direction >= ROUTING_DIRECTION_THRESHOLD:
+        optimal_direction_min = optimal_direction-ROUTING_DIRECTION_THRESHOLD
+        optimal_direction_max = optimal_direction+ROUTING_DIRECTION_THRESHOLD
     else:
         optimal_direction_min = optimal_direction
-        optimal_direction_max = optimal_direction+THRESHOLD
+        optimal_direction_max = optimal_direction+ROUTING_DIRECTION_THRESHOLD
     #generate a random distance between 1m and routing distance meters
     rng = np.random.default_rng()
     random_distance = rng.integers(low=1, high=ROUTING_DISTANCE, size=1)[0]
@@ -215,12 +217,12 @@ def wind_direction_check(from_coordinate, to_coordinate, wind_direction):
     bearing_direction = bearing_from_coords(
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
-    if wind_direction >= THRESHOLD:
-        wind_direction_min = wind_direction - THRESHOLD
-        wind_direction_max = wind_direction + THRESHOLD
+    if wind_direction >= WIND_DIRECTION_THRESHOLD:
+        wind_direction_min = wind_direction - WIND_DIRECTION_THRESHOLD
+        wind_direction_max = wind_direction + WIND_DIRECTION_THRESHOLD
     else:
         wind_direction_min = wind_direction
-        wind_direction_max = wind_direction + THRESHOLD
+        wind_direction_max = wind_direction + WIND_DIRECTION_THRESHOLD
 
     if wind_direction_min <= bearing_direction <= wind_direction_max:
         return True
@@ -229,9 +231,9 @@ def wind_direction_check(from_coordinate, to_coordinate, wind_direction):
         return False
 
 
-def elevation_check(optimal_elevation, to_coordinate):
+def elevation_check(to_coordinate):
     next_elevation = get_elevation(to_coordinate[0], to_coordinate[1])
-    if next_elevation < optimal_elevation:
+    if next_elevation < ELEVATION:
         return True
     else:
         print(f"NOT POSSIBLE ELEVATION: {next_elevation}")
@@ -308,9 +310,17 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
         return lat, long
 
-    if not elevation_check(ELEVATION, to_coordinate):
-        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
-        return lat, long
+    if not elevation_check(to_coordinate):
+        if not HANDLE_ELEVATION:
+            lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
+            return lat, long
+        else:
+            if not REALTIME_ROUTING:
+                print("NOT REALTIME ROUTING")
+                print("Increasing routing elevation...")
+                global ELEVATION
+                ELEVATION += 50
+                return to_coordinate
 
     if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m):
         lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
@@ -460,16 +470,12 @@ for idx in range(len(locations_after_tsp) - 1):
         tries = 1
         while not ((lat, long) == new_coordinates[idx2]):
             if tries == 10:
-                print("Tried 10 times...Increasing threshold, Reducing Distance")
-                THRESHOLD += 10
-                ROUTING_DISTANCE -= 10
-                if not REALTIME_ROUTING:
-                    print("NOT REALTIME ROUTING")
-                    print("Increasing routing elevation...")
-                    ELEVATION += 50
+                print("Tried 10 times...Increasing threshold")
+                ROUTING_DIRECTION_THRESHOLD += 1
                 tries = 0
             print(f"Checking new: {(lat, long)}")
             new_coordinates[idx2] = (lat, long)
+            print_routing_map(m, new_coordinates[idx2], "green", "Checking...")
             weather = get_weather(new_coordinates[idx2])
             lat, long = evaluate_weather(weather, new_coordinates[idx2 - 1], new_coordinates[idx2])
             tries += 1
