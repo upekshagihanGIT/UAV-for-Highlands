@@ -30,6 +30,7 @@ NUMBER_OF_POINTS_CONSTANT = 2
 THRESHOLD = 5
 ROUTING_DISTANCE = None
 REALTIME_ROUTING = False # realtime routing false means simulation
+HANDLE_ELEVATION = True
 
 def calculate_number_of_points(departing_coordinates, arriving_coordinate):
     distance = haversine_m(departing_coordinates[0], departing_coordinates[1], arriving_coordinate[0], arriving_coordinate[1])

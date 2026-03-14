@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="ChangeListManager">
-    <list default="true" id="654f4119-13b2-4532-a460-2f74d85430ef" name="Changes" comment="Changes 03/11/2026">
+    <list default="true" id="654f4119-13b2-4532-a460-2f74d85430ef" name="Changes" comment="Final for BRANCH 03/11/2026">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
     </list>
@@ -20,7 +20,7 @@
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="handle-elevation" />
+        <entry key="$PROJECT_DIR$" value="after-first-optimization" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -57,7 +57,7 @@
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "SHARE_PROJECT_CONFIGURATION_FILES": "true",
     "ai.playground.ignore.import.keys.banner.in.settings": "true",
-    "git-widget-placeholder": "after-first-optimization",
+    "git-widget-placeholder": "new-location-solution",
     "nodejs_package_manager_path": "npm",
     "settings.editor.selected.configurable": "editor.preferences.inline.completion",
     "vue.rearranger.settings.migration": "true"
@@ -114,7 +114,7 @@
       <workItem from="1773363783747" duration="6262000" />
       <workItem from="1773379374475" duration="1324000" />
       <workItem from="1773418609976" duration="3649000" />
-      <workItem from="1773457753834" duration="1232000" />
+      <workItem from="1773457753834" duration="1370000" />
     </task>
     <task id="LOCAL-00001" summary="Initial Commit">
       <option name="closed" value="true" />
@@ -180,7 +180,15 @@
       <option name="project" value="LOCAL" />
       <updated>1773248765536</updated>
     </task>
-    <option name="localTasksCounter" value="9" />
+    <task id="LOCAL-00009" summary="Final for BRANCH 03/11/2026">
+      <option name="closed" value="true" />
+      <created>1773459610287</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1773459610287</updated>
+    </task>
+    <option name="localTasksCounter" value="10" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -205,7 +213,8 @@
     <MESSAGE value="Changes 03/05/2026" />
     <MESSAGE value="Changes 03/07/2026" />
     <MESSAGE value="Changes 03/11/2026" />
-    <option name="LAST_COMMIT_MESSAGE" value="Changes 03/11/2026" />
+    <MESSAGE value="Final for BRANCH 03/11/2026" />
+    <option name="LAST_COMMIT_MESSAGE" value="Final for BRANCH 03/11/2026" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/UAV_for_Highlands$test.coverage" NAME="test Coverage Results" MODIFIED="1773364566068" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
