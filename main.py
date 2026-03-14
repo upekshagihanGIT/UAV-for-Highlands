@@ -1,4 +1,5 @@
 import sys
+from ctypes.wintypes import HANDLE
 
 import folium
 
@@ -14,8 +15,6 @@ from retry_requests import retry
 
 import requests
 
-import secrets
-
 INFINITE_DISTANCE = sys.maxsize
 
 ELEVATION = 1690 + 50
@@ -27,16 +26,22 @@ LOCATIONS = [
     (6.83419393032808, 80.66288562664948),
     (6.8297949134706935, 80.65991174493278)
 ]
-NUMBER_OF_POINTS = 3
+NUMBER_OF_POINTS_CONSTANT = 2
 THRESHOLD = 5
 ROUTING_DISTANCE = None
 REALTIME_ROUTING = False # realtime routing false means simulation
 
-def calculate_coordinates(departing_coordinates, arriving_coordinates, number_of_points=NUMBER_OF_POINTS+2):
+def calculate_number_of_points(departing_coordinates, arriving_coordinate):
+    distance = haversine_m(departing_coordinates[0], departing_coordinates[1], arriving_coordinate[0], arriving_coordinate[1])
+    percentage = (distance / ROUTING_DISTANCE) * 100
+    return int(percentage*NUMBER_OF_POINTS_CONSTANT)
+
+def calculate_coordinates(departing_coordinates, arriving_coordinates):
     # calculate gradient of the straight line between the two points
     gradient = (departing_coordinates[1] - arriving_coordinates[1]) / (
                 departing_coordinates[0] - arriving_coordinates[0])
     intersect = (departing_coordinates[1] - gradient * departing_coordinates[0])
+    number_of_points = calculate_number_of_points(departing_coordinates, arriving_coordinates)
     # create points (threshold) between departing and arriving coordinates that are on the straight line
     points_x = np.linspace(departing_coordinates[0], arriving_coordinates[0], number_of_points).tolist()
     points_y = list(map(lambda x: (gradient * x) + intersect, points_x))
@@ -359,9 +364,11 @@ def print_solution(manager, routing, solution, locations):
     plan_output += f" ~{locations[manager.IndexToNode(index)]}~ \n"
     plan_output += f"Objective: {route_distance}m\n"
     print(plan_output)
+    return route_distance
 
 
 def tsp(locations):
+    global ROUTING_DISTANCE
     # Create the routing index manager.
     manager = pywrapcp.RoutingIndexManager(
         len(locations), 1, 0
@@ -395,7 +402,7 @@ def tsp(locations):
 
     # Print solution on console.
     if solution:
-        # print_solution(manager, routing, solution, locations)
+        ROUTING_DISTANCE = print_solution(manager, routing, solution, locations)
         return get_routes(solution, routing, manager, locations)[0]
     else:
         return None
