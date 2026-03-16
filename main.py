@@ -1,7 +1,6 @@
 import sys
 
 import folium
-from folium.plugins import MarkerCluster
 
 from ortools.constraint_solver import routing_enums_pb2
 from ortools.constraint_solver import pywrapcp
@@ -192,26 +191,42 @@ def haversine_m(lat1, lon1, lat2, lon2):
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return int((R * c) * 1000)  # in meters
 
-
-def adjust_course(from_coordinate, to_coordinate, wind_direction):
+def adjust_course(from_coordinate, to_coordinate, avg_weather):
     bearing_direction = bearing_from_coords(
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
-    optimal_direction = get_optimal_direction(bearing_direction, wind_direction)
-    if optimal_direction >= ROUTING_DIRECTION_THRESHOLD:
-        optimal_direction_min = optimal_direction-ROUTING_DIRECTION_THRESHOLD
-        optimal_direction_max = optimal_direction+ROUTING_DIRECTION_THRESHOLD
+    wind_direction_80m = avg_weather.Variables(26).Value()
+    optimal_direction = get_optimal_direction(bearing_direction, wind_direction_80m)
+    best_coordinate = None
+    tries = 1
+    while tries < 6:
+        for distance in range(1, ROUTING_DISTANCE+1):
+            lat, long = reverse_harvesine(
+                from_coordinate[0], from_coordinate[1], distance, optimal_direction
+            )
+            w_lat, w_long = reverse_harvesine(
+                from_coordinate[0],
+                from_coordinate[1],
+                haversine_m(
+                    from_coordinate[0], from_coordinate[1], lat, long
+                )/2,
+                bearing_from_coords(
+                    from_coordinate[0], from_coordinate[1], lat, long
+                )
+            )
+            weather = get_weather((w_lat, w_long))
+            if evaluate_weather(weather,from_coordinate, (lat, long)):
+                best_coordinate = (lat, long)
+            else:
+                break
+        if best_coordinate:
+            return best_coordinate
+        else:
+            tries += 1
+            optimal_direction = get_optimal_direction(optimal_direction, wind_direction_80m)
     else:
-        optimal_direction_min = optimal_direction
-        optimal_direction_max = optimal_direction+ROUTING_DIRECTION_THRESHOLD
-    #generate a random distance between 1m and routing distance meters
-    rng = np.random.default_rng()
-    random_distance = rng.integers(low=1, high=ROUTING_DISTANCE, size=1)[0]
-    random_direction = rng.uniform(low=optimal_direction_min, high=optimal_direction_max, size=1)[0]
-    print(f"Checking random distance: {random_distance}")
-    print(f"Checking random direction: {random_direction}")
-    lat, long = reverse_harvesine(from_coordinate[0], from_coordinate[1], random_distance, random_direction)
-    return lat, long
+        print(f"Cannot move from {from_coordinate} to a possible place")
+        sys.exit()
 
 def wind_direction_check(from_coordinate, to_coordinate, wind_direction):
     bearing_direction = bearing_from_coords(
@@ -299,35 +314,31 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
     temperature_180m = weather.Variables(32).Value()
 
     if not temperature_check(temperature_80m):
-        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
-        return lat, long
+        return False
 
     if not precipitation_check(precipitation):
-        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
-        return lat, long
+        return False
 
     if not relative_humidity_check(relative_humidity_2m):
-        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
-        return lat, long
+        return False
+
+    if not wind_direction_check(from_coordinate, to_coordinate, wind_direction):
+        return False
 
     if not elevation_check(to_coordinate):
-        if not HANDLE_ELEVATION:
-            lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
-            return lat, long
-        else:
-            if not REALTIME_ROUTING:
-                print("NOT REALTIME ROUTING")
-                print("Increasing routing elevation...")
-                global ELEVATION
-                ELEVATION += 50
-                return to_coordinate
-
-    if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m):
-        lat, long = adjust_course(from_coordinate, to_coordinate, wind_direction_80m)
-        return lat, long
+        return False
+        # if not HANDLE_ELEVATION:
+        #     return False
+        # else:
+        #     if not REALTIME_ROUTING:
+        #         print("NOT REALTIME ROUTING")
+        #         print("Increasing routing elevation...")
+        #         global ELEVATION
+        #         ELEVATION += 50
+        #         return True
 
     print("NO WEATHER/ELEVATION ISSUE")
-    return to_coordinate
+    return True
 
 def compute_distance_matrix(locations):
     """Creates callback to return distance between points."""
@@ -431,7 +442,7 @@ def initiate_map(coordinates):
 
     return m
 
-def print_routing_map(m, coordinate, color, text):
+def add_marker_to_map(m, coordinate, color, text):
     folium.Marker(
         location=[coordinate[0], coordinate[1]],
         popup=text,
@@ -446,7 +457,7 @@ locations_after_tsp = tsp(locations_original)
 m = initiate_map(locations_after_tsp)
 
 for idx, coordinate in enumerate(locations_after_tsp):
-    print_routing_map(m, coordinate, "blue", f"Main Stops: {idx+1}")
+    add_marker_to_map(m, coordinate, "blue", f"Main Stops: {idx+1}")
 
 route = []
 stops = 0
@@ -462,29 +473,26 @@ for idx in range(len(locations_after_tsp) - 1):
         if idx2 == 0 or idx2 == len(new_coordinates) - 1:
             continue
         print(f"Checking Intermediates,  from {new_coordinates[idx2-1]} to {new_coordinates[idx2]}")
+        # print_routing_map(m, new_coordinates[idx2], "purple", "INTERMEDIATE BASE")
         ROUTING_DISTANCE = haversine_m(
-            new_coordinates[idx2-1][0], new_coordinates[idx2-1][1], new_coordinates[idx2][0], new_coordinates[idx2][1]
+            new_coordinates[idx2 - 1][0], new_coordinates[idx2 - 1][1], new_coordinates[idx2][0],
+            new_coordinates[idx2][1]
         )
-        weather = get_weather(new_coordinates[idx2])
-        lat, long = evaluate_weather(weather, new_coordinates[idx2-1], new_coordinates[idx2])
-        tries = 1
-        while not ((lat, long) == new_coordinates[idx2]):
-            if tries == 10:
-                print("Tried 10 times...Increasing threshold")
-                ROUTING_DIRECTION_THRESHOLD += 1
-                tries = 0
-            print(f"Checking new: {(lat, long)}")
-            new_coordinates[idx2] = (lat, long)
-            print_routing_map(m, new_coordinates[idx2], "green", "Checking...")
-            weather = get_weather(new_coordinates[idx2])
-            lat, long = evaluate_weather(weather, new_coordinates[idx2 - 1], new_coordinates[idx2])
-            tries += 1
+        lat, long = new_coordinates[idx2]
+        avg_lat, avg_long = reverse_harvesine(
+            new_coordinates[idx2 - 1][0],
+            new_coordinates[idx2 - 1][1],
+            ROUTING_DISTANCE/2,
+            bearing_from_coords(
+                new_coordinates[idx2 - 1][0], new_coordinates[idx2 - 1][1], new_coordinates[idx2][0],
+                new_coordinates[idx2][1]
+            )
+        )
+        avg_weather = get_weather((avg_lat, avg_long))
+        if not evaluate_weather(avg_weather, new_coordinates[idx2-1], new_coordinates[idx2]):
+            lat, long = adjust_course(new_coordinates[idx2-1], new_coordinates[idx2], avg_weather)
+        new_coordinates[idx2] = (lat, long)
         if new_coordinates[idx2] not in route:
             stops += 1
             route.append(new_coordinates[idx2])
-            print_routing_map(m, new_coordinates[idx2], "red", f"Intermediate: {stops}")
-
-# print(locations_after_check)
-# locations_after_check = list(set(locations_after_check))
-# print(locations_after_check)
-# print_routing_map(locations_after_check)
+            add_marker_to_map(m, new_coordinates[idx2], "red", f"Intermediate: {stops}")
