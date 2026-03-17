@@ -192,6 +192,7 @@ def haversine_m(lat1, lon1, lat2, lon2):
     return int((R * c) * 1000)  # in meters
 
 def adjust_course(from_coordinate, to_coordinate, avg_weather):
+    print("Adjusting coordinates...")
     bearing_direction = bearing_from_coords(
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
     )
@@ -200,22 +201,24 @@ def adjust_course(from_coordinate, to_coordinate, avg_weather):
     best_coordinate = None
     tries = 1
     while tries < 6:
+        print(f"Optimizing direction: {optimal_direction}")
         for distance in range(1, ROUTING_DISTANCE+1):
             lat, long = reverse_harvesine(
                 from_coordinate[0], from_coordinate[1], distance, optimal_direction
             )
-            w_lat, w_long = reverse_harvesine(
-                from_coordinate[0],
-                from_coordinate[1],
-                haversine_m(
-                    from_coordinate[0], from_coordinate[1], lat, long
-                )/2,
-                bearing_from_coords(
+            print(f"New coordinate: {lat}, {long} | Distance: {distance}")
+            bearing_direction = bearing_from_coords(
                     from_coordinate[0], from_coordinate[1], lat, long
                 )
+            avg_distance = float(distance/2)
+            avg_lat, avg_long = reverse_harvesine(
+                from_coordinate[0],
+                from_coordinate[1],
+                avg_distance,
+                bearing_direction
             )
-            weather = get_weather((w_lat, w_long))
-            if evaluate_weather(weather,from_coordinate, (lat, long)):
+            avg_weather = get_weather((avg_lat, avg_long))
+            if evaluate_weather(avg_weather, from_coordinate, (lat, long)):
                 best_coordinate = (lat, long)
             else:
                 break
@@ -469,8 +472,9 @@ for idx in range(len(locations_after_tsp) - 1):
         locations_after_tsp[idx + 1],
     )
     for idx2 in range(len(new_coordinates)):
-        # ignore first and last (must visits)
-        if idx2 == 0 or idx2 == len(new_coordinates) - 1:
+        # ignore first
+        # if idx2 == 0 or idx2 == len(new_coordinates) - 1:
+        if idx2 == 0:
             continue
         print(f"Checking Intermediates,  from {new_coordinates[idx2-1]} to {new_coordinates[idx2]}")
         # print_routing_map(m, new_coordinates[idx2], "purple", "INTERMEDIATE BASE")
