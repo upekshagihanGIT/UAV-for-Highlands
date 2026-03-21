@@ -201,7 +201,7 @@ def adjust_course(from_coordinate, to_coordinate, avg_weather):
     best_coordinate = None
     tries = 1
     while tries < 6:
-        print(f"Optimizing direction: {optimal_direction}")
+        print(f"Optimal direction: {optimal_direction}")
         for distance in range(1, ROUTING_DISTANCE+1):
             lat, long = reverse_harvesine(
                 from_coordinate[0], from_coordinate[1], distance, optimal_direction
@@ -223,6 +223,7 @@ def adjust_course(from_coordinate, to_coordinate, avg_weather):
             else:
                 break
         if best_coordinate:
+            print(f"Best coordinate: {best_coordinate}")
             return best_coordinate
         else:
             tries += 1
@@ -267,7 +268,7 @@ def relative_humidity_check(relative_humidity):
 
 
 def precipitation_check(precipitation):
-    if precipitation > 0:
+    if precipitation > 2:
         print(f"NOT POSSIBLE PRECIPITATION: {precipitation}")
         return False
     else:
@@ -325,7 +326,7 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
     if not relative_humidity_check(relative_humidity_2m):
         return False
 
-    if not wind_direction_check(from_coordinate, to_coordinate, wind_direction):
+    if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m):
         return False
 
     if not elevation_check(to_coordinate):
