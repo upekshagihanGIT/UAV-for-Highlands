@@ -7,6 +7,7 @@ from ortools.constraint_solver import pywrapcp
 
 import math
 import numpy as np
+import pandas as pd
 
 import openmeteo_requests
 import requests_cache
@@ -54,8 +55,9 @@ def get_elevation(latitude, longitude):
     response = requests.get(f"https://api.open-meteo.com/v1/elevation?latitude={latitude}&longitude={longitude}")
     return response.json()["elevation"][0]
 
-def get_weather(coordinates):
-    latitude, longitude = coordinates
+def get_weather(coordinates, elevations):
+    latitudes = [coordinate[0] for coordinate in coordinates]
+    longitudes = [coordinate[1] for coordinate in coordinates]
     # Setup the Open-Meteo API client with cache and retry on error
     cache_session = requests_cache.CachedSession('.cache', expire_after=3600)
     retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
@@ -65,9 +67,9 @@ def get_weather(coordinates):
     # The order of variables in hourly or daily is important to assign them correctly below
     url = "https://api.open-meteo.com/v1/forecast"
     params = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "elevation": ELEVATION,
+        "latitude": latitudes,
+        "longitude": longitudes,
+        "elevation": elevations,
         "current": ["temperature_2m", "relative_humidity_2m", "dew_point_2m", "apparent_temperature",
                     "precipitation_probability", "precipitation", "rain", "showers", "snowfall", "snow_depth",
                     "weather_code", "pressure_msl", "surface_pressure", "cloud_cover", "cloud_cover_low",
@@ -80,11 +82,18 @@ def get_weather(coordinates):
     }
     responses = openmeteo.weather_api(url, params=params)
 
-    # Process current data. The order of variables needs to be the same as requested.
-    current = responses[0].Current()
-
-    return current
-
+    weather_df = pd.DataFrame(
+        {
+            "latitude": [response.Latitude() for response in responses],
+            "longitude": [response.Longitude() for response in responses],
+            "elevation": [response.Elevation() for response in responses],
+            "relative_humidity": [response.Current().Variables(1).Value() for response in responses],
+            "precipitation": [response.Current().Variables(5).Value() for response in responses],
+            "wind_direction": [response.Current().Variables(26).Value() for response in responses],
+            "temperature": [response.Current().Variables(30).Value() for response in responses],
+        }
+    )
+    return weather_df
 
 def bearing_from_coords(lat1, lon1, lat2, lon2):
     """
@@ -191,47 +200,6 @@ def haversine_m(lat1, lon1, lat2, lon2):
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     return int((R * c) * 1000)  # in meters
 
-def adjust_course(from_coordinate, to_coordinate, avg_weather):
-    print("Adjusting coordinates...")
-    bearing_direction = bearing_from_coords(
-        from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
-    )
-    wind_direction_80m = avg_weather.Variables(26).Value()
-    optimal_direction = get_optimal_direction(bearing_direction, wind_direction_80m)
-    best_coordinate = None
-    tries = 1
-    while tries < 6:
-        print(f"Optimal direction: {optimal_direction}")
-        for distance in range(1, ROUTING_DISTANCE+1):
-            lat, long = reverse_harvesine(
-                from_coordinate[0], from_coordinate[1], distance, optimal_direction
-            )
-            print(f"New coordinate: {lat}, {long} | Distance: {distance}")
-            bearing_direction = bearing_from_coords(
-                    from_coordinate[0], from_coordinate[1], lat, long
-                )
-            avg_distance = float(distance/2)
-            avg_lat, avg_long = reverse_harvesine(
-                from_coordinate[0],
-                from_coordinate[1],
-                avg_distance,
-                bearing_direction
-            )
-            avg_weather = get_weather((avg_lat, avg_long))
-            if evaluate_weather(avg_weather, from_coordinate, (lat, long)):
-                best_coordinate = (lat, long)
-            else:
-                break
-        if best_coordinate:
-            print(f"Best coordinate: {best_coordinate}")
-            return best_coordinate
-        else:
-            tries += 1
-            optimal_direction = get_optimal_direction(optimal_direction, wind_direction_80m)
-    else:
-        print(f"Cannot move from {from_coordinate} to a possible place")
-        sys.exit()
-
 def wind_direction_check(from_coordinate, to_coordinate, wind_direction):
     bearing_direction = bearing_from_coords(
         from_coordinate[0], from_coordinate[1], to_coordinate[0], to_coordinate[1]
@@ -248,16 +216,6 @@ def wind_direction_check(from_coordinate, to_coordinate, wind_direction):
     else:
         print(f"NOT POSSIBLE WIND DIRECTION: {wind_direction}")
         return False
-
-
-def elevation_check(to_coordinate):
-    next_elevation = get_elevation(to_coordinate[0], to_coordinate[1])
-    if next_elevation < ELEVATION:
-        return True
-    else:
-        print(f"NOT POSSIBLE ELEVATION: {next_elevation}")
-        return False
-
 
 def relative_humidity_check(relative_humidity):
     if relative_humidity <= 90:
@@ -329,18 +287,6 @@ def evaluate_weather(weather, from_coordinate, to_coordinate):
     if not wind_direction_check(from_coordinate, to_coordinate, wind_direction_80m):
         return False
 
-    if not elevation_check(to_coordinate):
-        return False
-        # if not HANDLE_ELEVATION:
-        #     return False
-        # else:
-        #     if not REALTIME_ROUTING:
-        #         print("NOT REALTIME ROUTING")
-        #         print("Increasing routing elevation...")
-        #         global ELEVATION
-        #         ELEVATION += 50
-        #         return True
-
     print("NO WEATHER/ELEVATION ISSUE")
     return True
 
@@ -393,7 +339,6 @@ def print_solution(manager, routing, solution, locations):
 
 
 def tsp(locations):
-    global ROUTING_DISTANCE
     # Create the routing index manager.
     manager = pywrapcp.RoutingIndexManager(
         len(locations), 1, 0
@@ -427,12 +372,13 @@ def tsp(locations):
 
     # Print solution on console.
     if solution:
+        global ROUTING_DISTANCE
         ROUTING_DISTANCE = print_solution(manager, routing, solution, locations)
         return get_routes(solution, routing, manager, locations)[0]
     else:
         return None
 
-def initiate_map(coordinates):
+def init_map(coordinates):
     lat_sum = 0
     lon_sum = 0
     for coords in coordinates:
@@ -455,16 +401,16 @@ def add_marker_to_map(m, coordinate, color, text):
 
     m.save("map.html")
 
+
 locations_original = LOCATIONS.copy()
 locations_after_tsp = tsp(locations_original)
 
-m = initiate_map(locations_after_tsp)
+m = init_map(locations_after_tsp)
 
 for idx, coordinate in enumerate(locations_after_tsp):
     add_marker_to_map(m, coordinate, "blue", f"Main Stops: {idx+1}")
 
-route = []
-stops = 0
+route_after_new_coordinates = []
 
 for idx in range(len(locations_after_tsp) - 1):
     print(f"Checking between {locations_after_tsp[idx]} and {locations_after_tsp[idx + 1]}")
@@ -472,32 +418,8 @@ for idx in range(len(locations_after_tsp) - 1):
         locations_after_tsp[idx],
         locations_after_tsp[idx + 1],
     )
-    for idx2 in range(len(new_coordinates)):
-        # ignore first
-        # if idx2 == 0 or idx2 == len(new_coordinates) - 1:
-        if idx2 == 0:
-            continue
-        print(f"Checking Intermediates,  from {new_coordinates[idx2-1]} to {new_coordinates[idx2]}")
-        # print_routing_map(m, new_coordinates[idx2], "purple", "INTERMEDIATE BASE")
-        ROUTING_DISTANCE = haversine_m(
-            new_coordinates[idx2 - 1][0], new_coordinates[idx2 - 1][1], new_coordinates[idx2][0],
-            new_coordinates[idx2][1]
-        )
-        lat, long = new_coordinates[idx2]
-        avg_lat, avg_long = reverse_harvesine(
-            new_coordinates[idx2 - 1][0],
-            new_coordinates[idx2 - 1][1],
-            ROUTING_DISTANCE/2,
-            bearing_from_coords(
-                new_coordinates[idx2 - 1][0], new_coordinates[idx2 - 1][1], new_coordinates[idx2][0],
-                new_coordinates[idx2][1]
-            )
-        )
-        avg_weather = get_weather((avg_lat, avg_long))
-        if not evaluate_weather(avg_weather, new_coordinates[idx2-1], new_coordinates[idx2]):
-            lat, long = adjust_course(new_coordinates[idx2-1], new_coordinates[idx2], avg_weather)
-        new_coordinates[idx2] = (lat, long)
-        if new_coordinates[idx2] not in route:
-            stops += 1
-            route.append(new_coordinates[idx2])
-            add_marker_to_map(m, new_coordinates[idx2], "red", f"Intermediate: {stops}")
+    route_after_new_coordinates.append(new_coordinates)
+
+for route in route_after_new_coordinates:
+    route = handle_elevation(route)
+    break
